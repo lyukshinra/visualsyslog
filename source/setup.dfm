@@ -248,6 +248,33 @@ object SetupForm: TSetupForm
           TabOrder = 1
         end
       end
+      object TimeGroupBox: TGroupBox
+        Left = 8
+        Top = 399
+        Width = 553
+        Height = 58
+        Caption = 'Time display'
+        TabOrder = 5
+        object TimeOffsetLabel: TLabel
+          Left = 20
+          Top = 27
+          Width = 143
+          Height = 13
+          Caption = 'Offset in hours (0 = off)'
+          FocusControl = TimeOffsetEdit
+        end
+        object TimeOffsetEdit: TEdit
+          Left = 196
+          Top = 23
+          Width = 65
+          Height = 21
+          Hint = 'Add or subtract hours from the Time column, e.g. +7 or -3'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 0
+          Text = '0'
+        end
+      end
     end
     object TabSheet3: TTabSheet
       Caption = 'Files'

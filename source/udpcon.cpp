@@ -97,10 +97,10 @@ void UdpReceiveMessage(void)
       // NULL terminate syslog message
       ReceiveBuffer[udp->bytes] = 0;
 
-      WriteToLogRawMessage((char *)ReceiveBuffer);
-
       TSyslogMessage sm;
       sm.FromStringSyslogd((char *)ReceiveBuffer, udp->bytes, &a);
+
+      WriteToLogRawMessage((char *)ReceiveBuffer);
 
       if( ProcessMessageRules(&sm) )
       {

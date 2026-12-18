@@ -81,6 +81,9 @@ __published:	// IDE-managed Components
     TGroupBox *GroupBox5;
     TCheckBox *WriteRawCB;
     TCheckBox *ReceiveUTF8CB;
+    TGroupBox *TimeGroupBox;
+    TLabel *TimeOffsetLabel;
+    TEdit *TimeOffsetEdit;
     void __fastcall OKButtonClick(TObject *Sender);
     void __fastcall SmtpSelClick(TObject *Sender);
     void __fastcall pmInsertClick(TObject *Sender);

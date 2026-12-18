@@ -183,7 +183,21 @@ void __fastcall TMainForm::Init(bool _bLive)
     aClear->Visible = false;
   }
 
-  *AppParams >> this >> (TStringGrid *)LogSG;
+  *AppParams >> this;
+  if( AppParams->ValueExists(Name, "LogSG_col8") )
+    *AppParams >> (TStringGrid *)LogSG;
+  else
+  {
+    // Migrate saved widths from the seven-column layout.
+    for(int col=1; col<LogSG->ColCount; col++)
+    {
+      Variant width = AppParams->Get(Name, "LogSG_col" + IntToStr(col));
+      if( ! width.IsEmpty() )
+        LogSG->ColWidths[col] = MAX(width, AppParams->MinimumColumnWidth);
+    }
+    // Make room for the new column while keeping the message readable.
+    LogSG->ColWidths[7] = MAX(120, LogSG->ColWidths[7] - LogSG->ColWidths[0]);
+  }
 
   Variant v = AppParams->Values["GotoNewMess"];
   if( ! v.IsEmpty() )
@@ -286,7 +300,7 @@ void __fastcall TMainForm::CreateGrid(void)
   LogSG->Name = "LogSG";
   LogSG->AlignWithMargins = true;
   LogSG->Align = alClient;
-  LogSG->ColCount = 7;
+  LogSG->ColCount = 8;
   LogSG->DefaultRowHeight = 20;
   LogSG->FixedCols = 0;
   LogSG->ParentFont = false;
@@ -296,12 +310,13 @@ void __fastcall TMainForm::CreateGrid(void)
   LogSG->Parent = GroupBox2;
   // set resonnable default column width for first run
   LogSG->ColWidths[0] = 110;
-  LogSG->ColWidths[1] = 90;
+  LogSG->ColWidths[1] = 110;
   LogSG->ColWidths[2] = 90;
-  LogSG->ColWidths[3] = 80;
+  LogSG->ColWidths[3] = 90;
   LogSG->ColWidths[4] = 80;
-  LogSG->ColWidths[5] = 120;
-  LogSG->ColWidths[6] = 520;
+  LogSG->ColWidths[5] = 80;
+  LogSG->ColWidths[6] = 120;
+  LogSG->ColWidths[7] = 520;
 
   ActiveControl = LogSG;
 }
@@ -566,7 +581,8 @@ void __fastcall TMainForm::LogSGDblClick(TObject *Sender)
   TSyslogMessage * sm = GetMessageByIndex(LogSG->Row - 1);
   if( sm )
     ShowMessage2(this,
-                 AnsiString("Time: ") + sm->DateStr +
+                 AnsiString("RecvTime: ") + sm->GetRecvTimeText() +
+                 "\nTime: " + sm->GetTimeText() +
                  "\nIP: " + sm->SourceAddr +
                  "\nHost: " + sm->HostName +
                  "\nFacility: " + sm->Facility +
@@ -587,13 +603,14 @@ void __fastcall TMainForm::LogSGDrawCell(TObject *Sender, int ACol,
   {
     switch( ACol )
     {
-      case 0: s = " Time"; break;
-      case 1: s = " IP"; break;
-      case 2: s = " Host"; break;
-      case 3: s = " Facility"; break;
-      case 4: s = " Priority"; break;
-      case 5: s = " Tag"; break;
-      case 6: s = " Message"; break;
+      case 0: s = " RecvTime"; break;
+      case 1: s = " Time"; break;
+      case 2: s = " IP"; break;
+      case 3: s = " Host"; break;
+      case 4: s = " Facility"; break;
+      case 5: s = " Priority"; break;
+      case 6: s = " Tag"; break;
+      case 7: s = " Message"; break;
     }
   }
   else
@@ -603,13 +620,14 @@ void __fastcall TMainForm::LogSGDrawCell(TObject *Sender, int ACol,
     {
       switch( ACol )
       {
-        case 0: s = sm->DateStr; break;
-        case 1: s = sm->SourceAddr; break;
-        case 2: s = sm->HostName; break;
-        case 3: s = sm->Facility; break;
-        case 4: s = sm->Priority; break;
-        case 5: s = sm->Tag; break;
-        case 6: s = sm->Msg; break;
+        case 0: s = sm->GetRecvTimeText(); break;
+        case 1: s = sm->GetTimeText(); break;
+        case 2: s = sm->SourceAddr; break;
+        case 3: s = sm->HostName; break;
+        case 4: s = sm->Facility; break;
+        case 5: s = sm->Priority; break;
+        case 6: s = sm->Tag; break;
+        case 7: s = sm->Msg; break;
       }
 
       TMessStyle * pMessStyle = &DefaultMessStyle;

@@ -62,6 +62,7 @@ __fastcall TSetupForm::TSetupForm(TComponent* Owner)
   D3CB->Checked = MainCfg.b3D;
   WriteRawCB->Checked = MainCfg.bWriteRaw;
   ReceiveUTF8CB->Checked = MainCfg.bReceiveUTF8;
+  TimeOffsetEdit->Text = IntToStr(MainCfg.TimeOffsetHours);
 
   // files
   localSFL = new TStorageFileList;
@@ -108,6 +109,15 @@ void __fastcall TSetupForm::OKButtonClick(TObject *Sender)
 {
   // main
   int port;
+  int timeOffset;
+  if( ! TryStrToInt(TimeOffsetEdit->Text, timeOffset) ||
+      timeOffset < -24 || timeOffset > 24 )
+  {
+    ReportMess2("Time offset must be an integer from -24 to +24 hours");
+    PageControl->ActivePage = TabSheet1;
+    TimeOffsetEdit->SetFocus();
+    return;
+  }
 
   if( ! TryStrToInt(UdpPortEdit->Text, port) )
   {
@@ -170,6 +180,7 @@ void __fastcall TSetupForm::OKButtonClick(TObject *Sender)
   if( ! FromInterface(&MainCfg.Letter) )
     return;
 
+  MainCfg.TimeOffsetHours = timeOffset;
   ModalResult = mrOk;
 }
 //---------------------------------------------------------------------------

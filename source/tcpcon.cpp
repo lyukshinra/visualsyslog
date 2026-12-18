@@ -255,10 +255,10 @@ void TcpReceiveMessage(void)
             // NULL terminate syslog message
             c->Data[i] = 0;
 
-            WriteToLogRawMessage((char *)(c->Data + start));
-
             TSyslogMessage sm;
             sm.FromStringSyslogd((char *)(c->Data + start), i - start, &c->Socket->destAddr);
+
+            WriteToLogRawMessage((char *)(c->Data + start));
             if( ProcessMessageRules(&sm) )
             {
               // option is not set: "Ignore (do not save to the default file "syslog")"

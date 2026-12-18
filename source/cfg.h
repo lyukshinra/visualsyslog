@@ -19,6 +19,7 @@ public:
 
   bool bWriteRaw;
   bool bReceiveUTF8;
+  int TimeOffsetHours;
 
   // mail
   TLetter Letter;

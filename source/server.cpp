@@ -2,11 +2,16 @@
 #include <vcl.h>
 #pragma hdrstop
 
+#include <DateUtils.hpp>
+
 #include "cfg.h"
 #include "syslog.h"
 #include "server.h"
 
 extern TMainCfg MainCfg;
+
+static const char * const SyslogMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
 //---------------------------------------------------------------------------
 TSyslogMessage::TSyslogMessage()
@@ -20,6 +25,7 @@ void TSyslogMessage::Clear()
   PRI = -1;
   Facility = "";
   Priority = "";
+  RecvTime = "";
   DateStr = "";
   HostName = "";
   Tag = "";
@@ -28,8 +34,12 @@ void TSyslogMessage::Clear()
 //---------------------------------------------------------------------------
 bool TSyslogMessage::FromStringSyslogd(char * p, int size, sockaddr_in * from_addr)
 {
+  RecvTime = "";
   if( from_addr )
+  {
+    RecvTime = FormatDateTime("yyyy-mm-dd hh:nn:ss", Now());
     SourceAddr = inet_ntoa(from_addr->sin_addr);
+  }
   else
     SourceAddr = "";
 
@@ -128,7 +138,7 @@ AnsiString TSyslogMessage::ToString(void)
 {
   return SourceAddr + '\t' + DateStr + '\t' + HostName + '\t' +
   ((PRI >= 0) ? (Facility + '\t' + Priority) : AnsiString('\t')) + '\t' +
-  Tag + '\t' + Msg + CR;
+  Tag + '\t' + Msg + (RecvTime.IsEmpty() ? String() : String('\t') + RecvTime) + CR;
 }
 //---------------------------------------------------------------------------
 void TSyslogMessage::FromString(char * p, int len)
@@ -136,39 +146,49 @@ void TSyslogMessage::FromString(char * p, int len)
   // SourceAddr = String(p, int count) 5 time faster than
   // String SourceAddr += *p
 
-  if( ! p )
+  RecvTime = "";
+  if( ! p || len <= 0 )
     return;
   if( ! *p )
     return;
 
   int i=0, c;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   SourceAddr = String(p+i-c, c);
-  if( p[i]=='\t' ) i++; // skip tab char
+  if( i<len && p[i]=='\t' ) i++; // skip tab char
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   DateStr = String(p+i-c, c);
-  if( p[i]=='\t' ) i++;
+  if( i<len && p[i]=='\t' ) i++;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   HostName = String(p+i-c, c);
-  if( p[i]=='\t' ) i++;
+  if( i<len && p[i]=='\t' ) i++;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   Facility = String(p+i-c, c);
-  if( p[i]=='\t' ) i++;
+  if( i<len && p[i]=='\t' ) i++;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   Priority = String(p+i-c, c);
-  if( p[i]=='\t' ) i++;
+  if( i<len && p[i]=='\t' ) i++;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   Tag = String(p+i-c, c);
-  if( p[i]=='\t' ) i++;
+  if( i<len && p[i]=='\t' ) i++;
 
-  for(c=0; p[i]!='\t' && i<len; i++,c++);
+  for(c=0; i<len && p[i]!='\t'; i++,c++);
   Msg = String(p+i-c, c);
+
+  // New records store reception time after the original seven fields.
+  // Old records end at Msg, so their reception time remains empty.
+  if( i < len && p[i]=='\t' )
+  {
+    i++;
+    for(c=0; i<len && p[i]!='\t'; i++,c++);
+    RecvTime = String(p+i-c, c);
+  }
 
   // -1 if gettextcode nothing found
   PRI = gettextcode(Priority.c_str(), prioritynames);
@@ -220,10 +240,89 @@ bool TSyslogMessage::SaveToFile(const String & file, TFile & out)
 }
 */
 //---------------------------------------------------------------------------
+String TSyslogMessage::GetRecvTimeText(void) const
+{
+  if( RecvTime.Length() != 19 )
+    return RecvTime;
+
+  int month = StrToIntDef(RecvTime.SubString(6, 2), 0);
+  if( month < 1 || month > 12 )
+    return RecvTime;
+
+  String dayAndTime = RecvTime.SubString(9, 11);
+  if( dayAndTime[1]=='0' )
+    dayAndTime[1] = ' ';
+  return String(SyslogMonths[month-1]) + " " + dayAndTime;
+}
+//---------------------------------------------------------------------------
+String TSyslogMessage::GetTimeText(void) const
+{
+  int offset = MainCfg.TimeOffsetHours;
+  if( offset == 0 || DateStr.Length() != 15 )
+    return DateStr;
+
+  if( DateStr[4]!=' ' || DateStr[7]!=' ' ||
+      DateStr[10]!=':' || DateStr[13]!=':' )
+    return DateStr;
+
+  int month;
+  for(month=1; month<=12; month++)
+    if( DateStr.SubString(1, 3) == SyslogMonths[month-1] )
+      break;
+  if( month > 12 )
+    return DateStr;
+
+  int day = StrToIntDef(Trim(DateStr.SubString(5, 2)), -1);
+  int hour = StrToIntDef(DateStr.SubString(8, 2), -1);
+  int minute = StrToIntDef(DateStr.SubString(11, 2), -1);
+  int second = StrToIntDef(DateStr.SubString(14, 2), -1);
+  if( day < 1 || day > 31 || hour < 0 || hour > 23 ||
+      minute < 0 || minute > 59 || second < 0 || second > 59 )
+    return DateStr;
+
+  // RFC 3164 dates have no year. Use the reception year when available.
+  Word referenceYear, referenceMonth, referenceDay;
+  DecodeDate(Now(), referenceYear, referenceMonth, referenceDay);
+  if( RecvTime.Length() == 19 )
+  {
+    int savedYear = StrToIntDef(RecvTime.SubString(1, 4), 0);
+    int savedMonth = StrToIntDef(RecvTime.SubString(6, 2), 0);
+    if( savedYear > 1 && savedYear < 9999 && savedMonth >= 1 && savedMonth <= 12 )
+    {
+      referenceYear = savedYear;
+      referenceMonth = savedMonth;
+    }
+  }
+
+  Word year = referenceYear;
+  if( referenceMonth==1 && month==12 )
+    year--;
+  else if( referenceMonth==12 && month==1 )
+    year++;
+
+  TDateTime date, time;
+  if( ! TryEncodeDate(year, month, day, date) )
+  {
+    // February 29 is valid in a log from a leap year.
+    if( month!=2 || day!=29 || ! TryEncodeDate(2000, month, day, date) )
+      return DateStr;
+  }
+  if( ! TryEncodeTime(hour, minute, second, 0, time) )
+    return DateStr;
+
+  TDateTime shifted = IncHour(date + time, offset);
+  Word shiftedYear, shiftedMonth, shiftedDay;
+  Word shiftedHour, shiftedMinute, shiftedSecond, shiftedMSec;
+  DecodeDate(shifted, shiftedYear, shiftedMonth, shiftedDay);
+  DecodeTime(shifted, shiftedHour, shiftedMinute, shiftedSecond, shiftedMSec);
+  return String().sprintf("%s %2d %02d:%02d:%02d", SyslogMonths[shiftedMonth-1],
+                          shiftedDay, shiftedHour, shiftedMinute, shiftedSecond);
+}
+//---------------------------------------------------------------------------
 String TSyslogMessage::ToStringClipboard(void)
 {
   return
-  DateStr + '\t' + SourceAddr + '\t' + HostName + '\t' +
+  GetRecvTimeText() + '\t' + GetTimeText() + '\t' + SourceAddr + '\t' + HostName + '\t' +
   ((PRI >= 0) ? (Facility + '\t' + Priority) : String('\t')) + '\t' +
   Tag + '\t' + Msg + CR;
 }
@@ -273,12 +372,10 @@ String TSyslogMessage::Format(String fmt)
 // sample: "Sep  2 09:46:37"
 bool IsValidSyslogDate(const char * p)
 {
-  char * szMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul",
-    "Aug", "Sep", "Oct", "Nov", "Dec" };
   int Month = 0;
   for(int i=0; i<12; i++)
   {
-    if( strncmp(p, szMonths[i], 3) == 0 )
+    if( strncmp(p, SyslogMonths[i], 3) == 0 )
       Month = i + 1;
   }
   if( Month == 0 )

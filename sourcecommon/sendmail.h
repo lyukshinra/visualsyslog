@@ -69,7 +69,7 @@ private:
   void __fastcall sync(void);
   // Функция устанавливает кодировку писем UTF8
   // Специфична для TIdMessage::OnInitializeISO
-  void __fastcall iiso(char &VHeaderEncoding, AnsiString &VCharSet);
+  void __fastcall iiso(Idcoderheader::TTransfer &, char &VHeaderEncoding, AnsiString &VCharSet);
 
 protected:
   // Основная функция потока

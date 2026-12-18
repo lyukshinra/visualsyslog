@@ -12,6 +12,7 @@ public:
   int PRI;           // -1: PRI not exist in message
   String Facility;
   String Priority;   // also called Severity
+  String RecvTime;   // local reception time, empty for old or imported logs
   String DateStr;
   String HostName;
   String Tag;
@@ -32,6 +33,8 @@ public:
 
   // Convert message to text string in clipboard format
   String ToStringClipboard(void);
+  String GetRecvTimeText(void) const;
+  String GetTimeText(void) const;
 
   // Convert message to text string in custom format
   // fmt may contains: {time} {ip} {host} {facility} {priority} {tag} {message}

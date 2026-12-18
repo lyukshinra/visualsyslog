@@ -20,6 +20,7 @@ TMainCfg::TMainCfg()
   b3D = true;
   bWriteRaw = false;
   bReceiveUTF8 = false;
+  TimeOffsetHours = 0;
 }
 //---------------------------------------------------------------------------
 const char * szSetupNode = "setup";
@@ -48,6 +49,7 @@ void TMainCfg::Save(String file, TStorageFileList * sfl)
   p->wb("D3", b3D);
   p->wb("WriteRaw", bWriteRaw);
   p->wb("ReceiveUTF8", bReceiveUTF8);
+  p->wi("TimeOffsetHours", TimeOffsetHours);
 
   p = (XMLElementEx *)doc.NewElement(szMailNode);
   hls->InsertEndChild(p);
@@ -94,6 +96,9 @@ void TMainCfg::Load(String file, TStorageFileList * sfl)
           b3D = p->rb("D3", true);
           bWriteRaw = p->rb("WriteRaw", false);
           bReceiveUTF8 = p->rb("ReceiveUTF8", false);
+          TimeOffsetHours = p->ri("TimeOffsetHours", 0);
+          if( TimeOffsetHours < -24 || TimeOffsetHours > 24 )
+            TimeOffsetHours = 0;
         }
         else if( strcmpi(p->Name(), szMailNode)==0 )
         {

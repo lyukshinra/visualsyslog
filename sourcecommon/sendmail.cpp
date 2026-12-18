@@ -92,7 +92,7 @@ void __fastcall TSendmailThread::Execute()
     p = letters.Extract(0);
     if( ! p )
     {
-      Sleep(10);
+      ::Sleep(10);
       continue;
     }
 
@@ -181,7 +181,7 @@ bool TSendmailThread::SendInternal(TLetter * p)
     p->error = "";
     rv = true;
   }
-  catch(EIdSMTPReplyError &e)
+  catch(Idreplysmtp::EIdSMTPReplyError &e)
   {
     p->error.printf("%s (%s [%d])", e.Message.c_str(),
       smtpError(e.ErrorCode).c_str(), e.ErrorCode);
@@ -222,7 +222,7 @@ bool TSendmailThread::SendInternal(TLetter * p)
   return rv;
 }
 //---------------------------------------------------------------------------
-void __fastcall TSendmailThread::iiso(char &VHeaderEncoding, AnsiString &VCharSet)
+void __fastcall TSendmailThread::iiso(Idcoderheader::TTransfer &, char &VHeaderEncoding, AnsiString &VCharSet)
 {
   VHeaderEncoding = 'B';
   VCharSet = "utf-8";
